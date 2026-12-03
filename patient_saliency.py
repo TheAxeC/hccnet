@@ -66,7 +66,7 @@ def draw(ax,arr,heat=None):
     for s in ax.spines.values():s.set_visible(False)
 
 
-def visit_figure(uid,group,years,p,images,heat,out):
+def visit_figure(uid,group,years,p,images,heat,out,label):
     mods=list(images)
     fig,axes=plt.subplots(2,len(mods),figsize=(3.6*len(mods),7.8),squeeze=False)
     for j,m in enumerate(mods):
@@ -74,12 +74,12 @@ def visit_figure(uid,group,years,p,images,heat,out):
         axes[0,j].set_title(LABELS[MODS.index(m)])
     axes[0,0].set_ylabel('MRI');axes[1,0].set_ylabel('MRI + Layer-CAM')
     timing = str(years) if isinstance(years, str) else f'{years:g} yr before HCC'
-    fig.suptitle(f'{uid} | {timing} | {group} Pico fold 0 | prefix p={p:.3f}')
+    fig.suptitle(f'{uid} | {timing} | {group} {label} | prefix p={p:.3f}')
     fig.text(.5,.025,'Back at bottom | Joint-input attention on each displayed channel | Single-model saliency, not a phase-contribution estimate',ha='center',fontsize=8)
     fig.tight_layout(rect=(0,.045,1,.95));fig.savefig(out/f'{uid}_{group}_saliency.png',dpi=140);plt.close(fig)
 
 
-def timeline(pid,group,history,out):
+def timeline(pid,group,history,out,label):
     mods=list(history[0]['images'])
     fig,axes=plt.subplots(len(mods),len(history),figsize=(3.3*len(history),3.7*len(mods)),squeeze=False)
     for j,v in enumerate(history):
@@ -90,7 +90,7 @@ def timeline(pid,group,history,out):
                 timing = v["scan_date"] if os.environ.get("HCCNET_DISPLAY_SCAN_DATES") else f"{v['years']:g} yr before HCC"
                 axes[i,j].set_title(f"{v['visit']}\n{timing}",fontsize=10)
             if j==0:axes[i,j].set_ylabel(LABELS[MODS.index(m)])
-    fig.suptitle(f'{pid} | {group} MRI + Layer-CAM through time | Pico fold 0',fontsize=13)
+    fig.suptitle(f'{pid} | {group} MRI + Layer-CAM through time | {label}',fontsize=13)
     fig.text(.5,.015,'Each column uses only visits available up to that visit | Back at bottom | Per-visit CAM scaling; compare location, not colour intensity',ha='center',fontsize=8)
     fig.tight_layout(rect=(0,.04,1,.94));fig.savefig(out/f'{pid}_{group}_longitudinal_saliency.png',dpi=140);plt.close(fig)
 
@@ -100,7 +100,8 @@ def main(args):
     device='cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu'
     root=Path(args.data_dir);out=Path(args.results_dir)/'patient_saliency';out.mkdir(parents=True,exist_ok=True)
     predroot=Path(os.environ['HCCNET_PREDICTIONS'])
-    group=args.suffix.split('_pico')[0]
+    group=args.suffix.split(f'_{args.arch}_')[0]
+    label=f'{args.arch.capitalize()} fold 0'
     with np.load(predroot/f'{args.suffix}.npz',allow_pickle=True) as z:
         cases=sorted({str(z['uids'][i]).rsplit('_',1)[0] for i in np.flatnonzero(z['labels'].ravel()==1)})
         reference={str(z['uids'][i]).rsplit('_',1)[0]:float(z['probs'][0,i]) for i in np.flatnonzero(z['labels'].ravel()==1)}
@@ -146,15 +147,15 @@ def main(args):
             heat=heat_on_plane(native,affine,world)
             # Enhanced DCE is the primary saliency display; precontrast remains in the raw atlas.
             display=[m for m in args.mod_list if not ((group=='t1dce' or group in ['phase_arterial','phase_venous','phase_late','phase_all']) and m=='T1WI')]
-            entry={'patient':pid,'visit':uid,'group':group,'scan_date':scan_dates[uid],'original_model_delta':original_delta,'updated_outcome':pid in diagnosis_dates,'years':None if os.environ.get('HCCNET_DISPLAY_SCAN_DATES') else years,'probability':p,'n_prefix_visits':ts+1,'display_plane_mm':world_z,'selection':selection,'plane_cam_max':float(heat.max()),'model':'Pico fold 0','normalization':'per-visit 3D CAM maximum','full_history_saved_fold0_probability':reference[pid] if ts==len(visits)-1 else None}
+            entry={'patient':pid,'visit':uid,'group':group,'scan_date':scan_dates[uid],'original_model_delta':original_delta,'updated_outcome':pid in diagnosis_dates,'years':None if os.environ.get('HCCNET_DISPLAY_SCAN_DATES') else years,'probability':p,'n_prefix_visits':ts+1,'display_plane_mm':world_z,'selection':selection,'plane_cam_max':float(heat.max()),'model':label,'normalization':'per-visit 3D CAM maximum','full_history_saved_fold0_probability':reference[pid] if ts==len(visits)-1 else None}
             images={m:sample(folder/f'{m}.nii.gz',world) for m in display}
-            visit_figure(uid,group,scan_dates[uid] if os.environ.get('HCCNET_DISPLAY_SCAN_DATES') else years,p,images,heat,patient_out)
+            visit_figure(uid,group,scan_dates[uid] if os.environ.get('HCCNET_DISPLAY_SCAN_DATES') else years,p,images,heat,patient_out,label)
             history.append(dict(entry,images=images,heat=heat))
             report.append(entry)
             print(uid,group,'prefix',ts+1,'p',p,'CAM max on plane',heat.max(),flush=True)
             del x,cam
-        timeline(pid,group,history,patient_out)
-        body=f'<h1>{pid}: {group} MRI + saliency</h1><p>Every overlay uses the representative Pico fold-0 model, with only visits available up to the displayed visit. Its probabilities differ from the 50-model ensemble graph. The same joint-input attention map is displayed on each channel; this does not isolate a channel contribution. The maps have separate per-visit scales. SEG is a liver/organ mask, not a tumor annotation.</p><img src="{pid}_{group}_longitudinal_saliency.png">'
+        timeline(pid,group,history,patient_out,label)
+        body=f'<h1>{pid}: {group} MRI + saliency</h1><p>Every overlay uses the representative {label} model, with only visits available up to the displayed visit. Its probabilities differ from the 50-model ensemble graph. The same joint-input attention map is displayed on each channel; this does not isolate a channel contribution. The maps have separate per-visit scales. SEG is a liver/organ mask, not a tumor annotation.</p><img src="{pid}_{group}_longitudinal_saliency.png">'
         for v in history:body+=f'<h2>{v["visit"]}</h2><img src="{v["visit"]}_{group}_saliency.png">'
         (patient_out/f'{group}.html').write_text(page(body))
     (out/f'{group}_audit.json').write_text(json.dumps(report,indent=2)+'\n')
