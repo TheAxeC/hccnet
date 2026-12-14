@@ -2,7 +2,6 @@
 #SBATCH --job-name=hcc_repro_decoder
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=80G
 #SBATCH --time=08:00:00
@@ -11,8 +10,8 @@
 #
 # Stage 2 (decoder / SOP Transformer pretraining), full sweep, NO arguments.
 # Array index = 5 groups x 5 archs (constituents included). Needs the DINO hand-off.
-# Submit: sbatch --dependency=afterok:<dino_jobid> repro_decoder.slurm
-cd $HOME/projects/hccnet
+# Submit, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" --dependency=afterok:<dino_jobid> hpc/repro_decoder.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder run_all.sh submits from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8

@@ -11,8 +11,8 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 BASE = os.path.join(os.path.dirname(__file__), 'results/model_diagnostics/localize')
-PRED_DIR = os.environ.get('HCC_PRED_DIR', '/private/tmp/claude-502/scratch_pred')
-OUT = os.environ.get('HCC_BREAKDOWN_OUT', '/private/tmp/claude-502/breakdowns')
+PRED_DIR = os.environ.get('HCC_PRED_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'model_diagnostics', 'predictions'))
+OUT = os.environ.get('HCC_BREAKDOWN_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'breakdowns'))
 os.makedirs(OUT, exist_ok=True)
 YT, YB, XM = 0.20, 0.99, 0.50   # crop below the panel titles; split MRI (left) vs Layer-CAM (right)
 

@@ -1,8 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=hcc_slice_stem
 #SBATCH --partition=main-gpu
-#SBATCH --gres=gpu:ampere:1
-#SBATCH --constraint=a40
+#SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=44:00:00
@@ -13,8 +12,8 @@
 # reuse the sweep's DINO - it re-pretrains its OWN DINO with --stem-mode original, then
 # decoder -> finetune -> test, all with --pe-mode linear (Nolte's PE too). Separate tag
 # keeps the sweep untouched. Compare vs PE-only 0.902/0.536 and the sweep 0.880/0.418.
-# NO arguments: sbatch hpc/repro_slice_stem.slurm
-cd $HOME/projects/hccnet
+# NO arguments, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/repro_slice_stem.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8

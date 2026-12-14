@@ -2,8 +2,6 @@
 #SBATCH --job-name=hcc_repro_finetune
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
-#SBATCH --exclude=ctit086
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=80G
 #SBATCH --time=20:00:00
@@ -17,7 +15,7 @@
 # plots (results/model_diagnostics/) and ONE representative fold-0 checkpoint (for later
 # single-model saliency). The decoder hand-off (on home, cross-job) is copied to /local so
 # train can load it. NO arguments. Idempotent via a per-config sentinel.
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder run_all.sh submits from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8
@@ -31,7 +29,7 @@ RUNTAG="${PG}_${A}_paper"        # backbone to LOAD (each modality uses its OWN 
 SUFFIX="${M}_${A}_paper_ft"      # this run's own checkpoints
 RDZV="--nnodes=1 --rdzv_backend=c10d --rdzv_endpoint=127.0.0.1:${RDZV_PORT} --rdzv_id=hcc-${SLURM_JOB_ID} --nproc_per_node=1"
 
-HOME_RES="$HOME/projects/hccnet/results"
+HOME_RES="$PWD/results"
 HOME_WEIGHTS="$HOME_RES/model_weights"
 SENT="$HOME_RES/done/${SUFFIX}.done"
 mkdir -p "$HOME_RES/done" "$HOME_RES/model_diagnostics"
@@ -41,7 +39,7 @@ DEC="$HOME_WEIGHTS/weights_decoderpretrain_${RUNTAG}.pth"
 [ -f "$DEC" ] || { echo "ABORT: missing decoder hand-off $DEC"; exit 1; }
 
 # Route ALL model I/O to node-local NVMe (checkpoints + metrics); seed the decoder hand-off.
-export HCCNET_RESULTS_DIR="/local/${SLURM_JOB_ID}"
+export HCCNET_RESULTS_DIR="$LOCAL_ROOT"
 LW="$HCCNET_RESULTS_DIR/model_weights"; mkdir -p "$LW"
 cp "$DEC" "$LW/"
 echo "##### FINETUNE+TEST [task ${SLURM_ARRAY_TASK_ID}]: mod=$M arch=$A (50 ckpts transient on /local) #####"; date

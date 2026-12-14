@@ -1,8 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=hcc_slice_pe
 #SBATCH --partition=main-gpu
-#SBATCH --gres=gpu:ampere:1
-#SBATCH --constraint=a40
+#SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=80G
 #SBATCH --time=20:00:00
@@ -12,8 +11,8 @@
 # the Transformer, NOT the CNN backbone, so this REUSES the sweep's dwi_femto DINO (copied
 # under a separate tag) and only re-runs decoder -> finetune -> test with --pe-mode linear.
 # A separate tag (dwi_femto_pelinear) keeps the sweep's dwi_femto_paper results untouched.
-# NO arguments: sbatch hpc/repro_slice_pe.slurm
-cd $HOME/projects/hccnet
+# NO arguments, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/repro_slice_pe.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8

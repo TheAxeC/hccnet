@@ -11,7 +11,7 @@
 # (= 50 runs), effective batch 32, 5% warm-up, dropout 0.2, weight decay 1e-5,
 # seq-len 8 -- all set by --paper. ~4 h + one-time caching.
 #
-# Usage: sbatch stage3_finetune_paper.sbatch [GROUP] [ARCH]   (default dwi femto)
+# Usage, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/stage3_finetune_paper.slurm [GROUP] [ARCH]   (default dwi femto)
 GROUP="${1:-dwi}"; ARCH="${2:-femto}"
 case "$GROUP" in
   dwi)   MODLIST="DWI_b0 DWI_b150 DWI_b400 DWI_b800" ;;
@@ -21,10 +21,10 @@ case "$GROUP" in
 esac
 TAG="${GROUP}_${ARCH}_paper"
 export PATH="$HOME/envs/hccnet/bin:$PATH"
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 export OMP_NUM_THREADS=8
 export PYTHONUNBUFFERED=1
-NEED=$HOME/models/hccnet/weights_decoderpretrain_${TAG}.pth
+NEED=$PWD/results/model_weights/weights_decoderpretrain_${TAG}.pth
 if [ ! -f "$NEED" ]; then echo "ABORT: missing decoder hand-off $NEED"; exit 1; fi
 echo "##### GPU #####"; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -1
 echo "##### PAPER STAGE 3 FINETUNE: group=$GROUP arch=$ARCH tag=$TAG (50 runs) #####"; date
@@ -33,5 +33,5 @@ torchrun --standalone --nproc_per_node=1 train.py \
   --mod-list $MODLIST --batch-size 4 \
   --run-tag $TAG --suffix ${TAG}_ft
 RC=$?; date; echo "torchrun exit code: $RC"
-echo "checkpoints:"; ls $HOME/models/hccnet/weights_fold*_${TAG}_ft.pth 2>/dev/null | wc -l
+echo "checkpoints:"; ls $PWD/results/model_weights/weights_fold*_${TAG}_ft.pth 2>/dev/null | wc -l
 echo "##### PAPER STAGE 3 DONE #####"

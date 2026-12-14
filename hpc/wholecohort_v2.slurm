@@ -2,12 +2,12 @@
 #SBATCH --job-name=hcc_wholecohort_v2
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=20:00:00
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --array=0-6
+# Submit from the code/ folder: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/wholecohort_v2.slurm
 #
 # Score the WHOLE cohort at every horizon, saving the patient id beside every score so subgroup
 # and paired analyses can be run on the re-run route.
@@ -23,12 +23,12 @@
 #
 # Output goes to results_allpatients_v2/, which carries a model_weights symlink to the real
 # weights directory, so no earlier output is overwritten.
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8
 export PYTHONUNBUFFERED=1
-export HCC_EXTRA_LABEL_DIR="$HOME/projects/hccnet/labels_derived"
+export HCC_EXTRA_LABEL_DIR="$PWD/labels_derived"
 
 MODS=(dwi t1dce t1iop_only t2_only fuse_dwi_t1dce fuse_dwi_t1iop fuse_full)
 SIZES=(tiny pico femto nano pico pico pico)
@@ -36,7 +36,7 @@ M=${MODS[$SLURM_ARRAY_TASK_ID]}
 A=${SIZES[$SLURM_ARRAY_TASK_ID]}
 MODLIST=$(modlist_for $M)
 SUFFIX="${M}_${A}_paper_ft"
-OUT="$HOME/projects/hccnet/results_allpatients_v2"
+OUT="$PWD/results_allpatients_v2"
 HORIZONS="1,3,6,12,24,36,ruleA_12,ruleA_24,ruleA_36,ruleA_48,ruleA_60"
 
 mkdir -p "$OUT"

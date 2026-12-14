@@ -2,17 +2,16 @@
 #SBATCH --job-name=hccnet-phase-impact
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
-#SBATCH --exclude=ctit086,ctit088,ctit092
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=72:00:00
 #SBATCH --array=0-4%2
 #SBATCH --output=logs/%x_%A_%a.out
+# Submitted by radiologist_code/hpc/run_phase_impact.sh with the GPU options of radiologist_code/hpc/cluster.sh.
 set -euo pipefail
 STAGE="${1:?dino, decoder, or finetune}"
 RUN="${2:?Run output directory}"
-PROJECT_DIR="${HCCNET_PROJECT_DIR:-$HOME/projects/hccnet}"
+PROJECT_DIR="${HCCNET_PROJECT_DIR:-$SLURM_SUBMIT_DIR}"   # the folder holding radiologist_code/ (this code/ folder); submit from it
 source "$PROJECT_DIR/radiologist_code/hpc/radiologist_env.sh"
 cp -r "$PROJECT_DIR/radiologist_code" "$WORK/code"
 cd "$WORK/code"

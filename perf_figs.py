@@ -13,8 +13,8 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import roc_auc_score, average_precision_score, precision_recall_curve
 
 K = 5
-PRED_DIR = os.environ.get('HCC_PRED_DIR', '/private/tmp/claude-502/scratch_pred')
-OUT = os.environ.get('HCC_BREAKDOWN_OUT', '/private/tmp/claude-502/breakdowns')
+PRED_DIR = os.environ.get('HCC_PRED_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'model_diagnostics', 'predictions'))
+OUT = os.environ.get('HCC_BREAKDOWN_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'breakdowns'))
 os.makedirs(OUT, exist_ok=True)
 MODS = [('DW-MRI', 'dwi_pico_paper_ft', '#0072B2'),
         ('T1 DCE-MRI', 't1dce_pico_paper_ft', '#E69F00'),

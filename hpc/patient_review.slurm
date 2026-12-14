@@ -2,15 +2,16 @@
 #SBATCH --job-name=hccnet-patient-review
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a100|rtx-6000
-#SBATCH --exclude=ctit086,ctit088,ctit092
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
 #SBATCH --time=04:00:00
 #SBATCH --array=0-4%1
 #SBATCH --output=logs/%x_%A_%a.out
+# Submit from the project folder (it holds radiologist_code/). The reported run used an A100 or RTX 6000 GPU and
+# avoided ctit086, ctit088 and ctit092:
+#   export GPU_CONSTRAINT='a100|rtx-6000' GPU_EXCLUDE=ctit086,ctit088,ctit092; source radiologist_code/hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" radiologist_code/hpc/patient_review.slurm
 set -euo pipefail
-PROJECT_DIR="${HCCNET_PROJECT_DIR:-$HOME/projects/hccnet}"
+PROJECT_DIR="${HCCNET_PROJECT_DIR:-$SLURM_SUBMIT_DIR}"   # the folder holding radiologist_code/ (this code/ folder); submit from it
 source "$PROJECT_DIR/radiologist_code/hpc/radiologist_env.sh"
 cp -r "$PROJECT_DIR/radiologist_code" "$WORK/code"
 cd "$WORK/code"

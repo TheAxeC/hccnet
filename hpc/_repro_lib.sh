@@ -1,5 +1,5 @@
 # Shared tables/helpers for the paper-reproduction array jobs. Source, do not run.
-# Sourced after `cd $HOME/projects/hccnet` (so paths are repo-relative).
+# Sourced after the job cd's to the code/ folder it was submitted from (so paths are repo-relative).
 
 ARCHS=(femto compact pico nano tiny)                        # 5 architectures (paper order F C P N T)
 MAIN_GROUPS=(dwi t1dce t1iop t1iop_only t2_only)            # 5 groups, each gets its OWN DINO + decoder
@@ -32,7 +32,7 @@ pretrain_group_for() {
   echo "$1"
 }
 
-WEIGHTS_DIR="$HOME/projects/hccnet/results/model_weights"   # where the code actually saves (RESULTS_DIR/model_weights)
+WEIGHTS_DIR="$PWD/results/model_weights"   # where the code actually saves (RESULTS_DIR/model_weights)
 
 # Unique per-job torchrun rendezvous port. `torchrun --standalone` (torch 1.13.1) uses a
 # FIXED port, so two array tasks co-located on one A40 node collide on the c10d store and
@@ -41,40 +41,25 @@ WEIGHTS_DIR="$HOME/projects/hccnet/results/model_weights"   # where the code act
 # reuse this port harmlessly (they never overlap in time).
 export RDZV_PORT="$(( 20000 + ${SLURM_JOB_ID:-$$} % 40000 ))"
 
-# Node-local NVMe staging (UTwente admin request 2026-07-15 + our HPC howto): put the torch
-# env + the training cache on the compute node's fast /local NVMe instead of NFS home, and
-# clean up on exit. This removes the small-file NFS reads (env) and the heavy mmap'd cache
-# I/O - the latter also being the likely cause of the recurring SIGBUS (NFS-backed mmap under
-# concurrent load). Checkpoints stay on NFS home: they are the cross-job hand-offs read by
-# later stages on OTHER nodes, and /local is per-node. Build the env tarball ONCE on the
-# login node:  ~/envs/hccnet/bin/pip install conda-pack \
-#              && ~/envs/hccnet/bin/conda-pack -p ~/envs/hccnet -o ~/hccnet-env.tar.gz
-# The reproducing architecture config (Nolte's original, validated by the dwi/femto slice:
-# 0.920/0.738 vs the 0.928/0.693 arch-mean). The sqrt PE + channel-agnostic stem we had
-# added HURT; revert both. The within-contrast DINO augmentation is always-on (not a flag)
-# and stays. Every reproduction torchrun appends $REPRO_ARCH so the whole sweep is consistent.
+# Node-local staging: the packed env and the training cache go on the compute node's local disk
+# ($SCRATCH_ROOT) instead of NFS home, and are removed on exit. This avoids the small-file NFS reads
+# of the env and the heavy mmap'd cache I/O, which under concurrent load on NFS can end a job with
+# SIGBUS. Checkpoints stay on NFS home: they are the cross-job hand-offs read by later stages on
+# other nodes. The env archive is built once by hpc/env_build.sh; hpc/env_stage.sh unpacks it.
+# The reproducing architecture config: the original stem and the linear positional encoding.
+# The within-contrast DINO augmentation is always on (not a flag). Every reproduction torchrun
+# appends $REPRO_ARCH so the whole sweep is consistent.
 REPRO_ARCH="--stem-mode original --pe-mode linear"
 
-ENV_TARBALL="$HOME/hccnet-env.tar.gz"
+source "$(dirname "${BASH_SOURCE[0]}")/env_stage.sh"
 stage_local() {
-  local root="/local/${SLURM_JOB_ID:-$$}"
+  local root="${SCRATCH_ROOT:-/local}/$USER/hccnet_${SLURM_JOB_ID:-$$}"
+  export LOCAL_ROOT="$root"               # the job's node-local folder; the training stages put HCCNET_RESULTS_DIR here
   mkdir -p "$root/cache"
   export HCCNET_CACHE_DIR="$root/cache"   # config.py reads this -> CacheSeqDataset on local NVMe
   trap "rm -rf '$root'" EXIT              # clean this job's scratch (env + cache) on exit
-  if [ ! -f "$ENV_TARBALL" ]; then
-    echo "FATAL: env tarball $ENV_TARBALL missing. Build ONCE on the login node:"
-    echo "  ~/envs/hccnet/bin/pip install conda-pack && ~/envs/hccnet/bin/conda-pack -p ~/envs/hccnet -o $ENV_TARBALL"
-    exit 1
-  fi
   echo "[stage_local] extracting env -> $root/env"; date
-  mkdir -p "$root/env"
-  tar -xzf "$ENV_TARBALL" -C "$root/env"
-  "$root/env/bin/conda-unpack"            # rewrite shebangs/prefix to the local path
-  export PATH="$root/env/bin:$PATH"
-  # The env has a pip-over-conda setuptools clobber (conda-pack couldn't pack the vendored
-  # distutils cleanly -> 'No module named distutils.compat.py39'). Force Python 3.10's
-  # complete stdlib distutils instead of setuptools' broken vendored copy. Build-tool only,
-  # no effect on training numerics.
-  export SETUPTOOLS_USE_DISTUTILS=stdlib
-  echo "[stage_local] python: $(command -v python3.10)"; date
+  env_extract "$root/env"
+  env_use "$root/env"
+  date
 }

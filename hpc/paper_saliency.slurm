@@ -6,12 +6,13 @@
 #SBATCH --time=12:00:00
 #SBATCH --array=0-3
 #SBATCH --output=logs/%x_%A_%a.out
+# Submit from the project folder (it holds radiologist_code/): source radiologist_code/hpc/cluster.sh; sbatch ${CPU_SBATCH[@]+"${CPU_SBATCH[@]}"} radiologist_code/hpc/paper_saliency.slurm
 #
 # Layer-CAM saliency for the eight held-out HCC patients with the fold-0 model of each sequence at
 # the encoder size the clinical manuscript reports: DW-MRI tiny, T1 DCE-MRI pico, T1 IOP-MRI femto,
 # T2-MRI nano. Output goes to results/patient_figures/saliency_paper/.
 set -euo pipefail
-PROJECT_DIR="${HCCNET_PROJECT_DIR:-$HOME/projects/hccnet}"
+PROJECT_DIR="${HCCNET_PROJECT_DIR:-$SLURM_SUBMIT_DIR}"   # the folder holding radiologist_code/ (this code/ folder); submit from it
 source "$PROJECT_DIR/radiologist_code/hpc/radiologist_env.sh"
 cp -r "$PROJECT_DIR/radiologist_code" "$WORK/code"
 cd "$WORK/code"

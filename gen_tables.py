@@ -10,7 +10,7 @@ from sklearn.metrics import (roc_auc_score, average_precision_score, accuracy_sc
                              precision_score, recall_score, f1_score)
 
 K = 5
-PRED = os.environ.get('HCC_PRED_DIR', '/private/tmp/claude-502/scratch_pred')
+PRED = os.environ.get('HCC_PRED_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'model_diagnostics', 'predictions'))
 ARCHS = [('femto', 'HCCNet-F'), ('compact', 'HCCNet-C'), ('pico', 'HCCNet-P'),
          ('nano', 'HCCNet-N'), ('tiny', 'HCCNet-T')]
 MODS = [('dwi', 'DW-MRI'), ('t1dce', 'T1 DCE-MRI'), ('t1iop', 'T1 IOP & T2-MRI'),

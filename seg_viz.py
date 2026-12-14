@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from monai.transforms import (Compose, LoadImaged, EnsureChannelFirstd, Orientationd, ResampleToMatchd)
 
 ROOT = '/deepstore/datasets/bms/hcc_study/nifti'
-OUT = os.path.join(os.environ['HOME'], 'projects/hccnet/results/model_diagnostics/seg_viz')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'model_diagnostics', 'seg_viz')
 os.makedirs(OUT, exist_ok=True)
 OBS = ['PT_318_007', 'PT_254_004', 'PT_034_001']
 ANAT = 'T2W_TEL'                                 # T2 shows liver lesions well

@@ -15,9 +15,14 @@
 # baseline = 5 modalities x 5 archs (25 each); ablation = 6 (pico, CNN-only +
 # encoder-only, self-tests); fusion = 3 self-contained chains (pico); figures = 1
 # (offline, rebuilds the 2 composite figures from the predictions - no retrain).
+# On another cluster than the University of Twente one, set the variables of hpc/cluster.sh first, e.g.
+#   GPU_PARTITION=gpu GPU_EXCLUDE= SCRATCH_ROOT=/scratch bash hpc/run_all.sh
 set -e
-cd "$(dirname "$0")/.."          # -> repo root (code/ ; $HOME/projects/hccnet on the cluster)
+cd "$(dirname "$0")/.."          # -> the code/ folder
 mkdir -p logs
+source hpc/cluster.sh
+source hpc/env_stage.sh; env_check_archive
+cluster_check gpu python
 
 MAXC="${1:-}"                    # optional max concurrent tasks per stage; empty = uncapped (account cap, 8)
 SUF=""; [ -n "$MAXC" ] && SUF="%$MAXC"
@@ -25,13 +30,13 @@ SUF=""; [ -n "$MAXC" ] && SUF="%$MAXC"
 
 # Linear chain (each waits for the previous to finish OK). Independent stages
 # (baseline, fusion) are serialized too so the cap, when set, always holds.
-DINO=$(sbatch --parsable --array=0-24$SUF hpc/repro_dino.slurm);                          echo "1 dino     = $DINO  (25)"
-DEC=$(sbatch  --parsable --array=0-24$SUF --dependency=afterok:$DINO hpc/repro_decoder.slurm); echo "2 decoder  = $DEC   (25)"
-FT=$(sbatch   --parsable --array=0-24$SUF --dependency=afterok:$DEC  hpc/repro_finetune.slurm); echo "3 finetune = $FT    (25)"
-ABL=$(sbatch  --parsable --array=0-5$SUF  --dependency=afterok:$FT   hpc/repro_ablation.slurm); echo "4 ablation = $ABL   (6, pico, self-tests)"
-BASE=$(sbatch --parsable --array=0-24$SUF --dependency=afterok:$ABL  hpc/repro_baseline.slurm); echo "5 baseline = $BASE  (25)"
-FUSE=$(sbatch --parsable --array=0-2$SUF  --dependency=afterok:$BASE hpc/repro_fusion.slurm);   echo "6 fusion   = $FUSE  (3, self-contained)"
-FIG=$(sbatch  --parsable                  --dependency=afterok:$FUSE hpc/repro_figures.slurm);  echo "7 figures  = $FIG   (composite calibration + cumulative-gain, offline from predictions)"
+DINO=$(sbatch --parsable "${GPU_SBATCH[@]}" --array=0-24$SUF hpc/repro_dino.slurm);                          echo "1 dino     = $DINO  (25)"
+DEC=$(sbatch --parsable "${GPU_SBATCH[@]}" --array=0-24$SUF --dependency=afterok:$DINO hpc/repro_decoder.slurm); echo "2 decoder  = $DEC   (25)"
+FT=$(sbatch --parsable "${GPU_SBATCH[@]}" --array=0-24$SUF --dependency=afterok:$DEC  hpc/repro_finetune.slurm); echo "3 finetune = $FT    (25)"
+ABL=$(sbatch --parsable "${GPU_SBATCH[@]}" --array=0-5$SUF  --dependency=afterok:$FT   hpc/repro_ablation.slurm); echo "4 ablation = $ABL   (6, pico, self-tests)"
+BASE=$(sbatch --parsable "${GPU_SBATCH[@]}" --array=0-24$SUF --dependency=afterok:$ABL  hpc/repro_baseline.slurm); echo "5 baseline = $BASE  (25)"
+FUSE=$(sbatch --parsable "${GPU_SBATCH[@]}" --array=0-2$SUF  --dependency=afterok:$BASE hpc/repro_fusion.slurm);   echo "6 fusion   = $FUSE  (3, self-contained)"
+FIG=$(sbatch --parsable "${GPU_SBATCH[@]}"                  --dependency=afterok:$FUSE hpc/repro_figures.slurm);  echo "7 figures  = $FIG   (composite calibration + cumulative-gain, offline from predictions)"
 # NO separate test stage: finetune/baseline/ablation/fusion now ensemble-test IN their own
 # job (DISK-LEAN - the 50 fold-seed checkpoints live+die on /local; only the metric + plots +
 # ONE representative fold-0 model persist to home). All stages run the reproducing config

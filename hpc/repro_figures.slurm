@@ -2,7 +2,6 @@
 #SBATCH --job-name=hcc_repro_figures
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --exclude=ctit086
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=00:30:00
@@ -13,10 +12,10 @@
 # reproduction. CPU-only (matplotlib Agg); the GPU request is only to land on the same
 # partition/env as the training stages. Reads the finetune + baseline prediction npz
 # written by the earlier stages; writes both PNGs to results/figures/.
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder run_all.sh submits from
 source hpc/_repro_lib.sh
 stage_local
-export HCC_PRED_DIR="$HOME/projects/hccnet/results/model_diagnostics/predictions"
+export HCC_PRED_DIR="$PWD/results/model_diagnostics/predictions"
 mkdir -p results/figures
 echo "##### REPRO FIGURES: regenerating composite figures from $HCC_PRED_DIR #####"; date
 python3 paper_figs.py --out results/figures

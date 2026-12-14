@@ -21,10 +21,10 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 
 K = 5
 _HERE = os.path.dirname(os.path.abspath(__file__))
-PRED_DIR = os.environ.get('HCC_PRED_DIR', '/private/tmp/claude-502/scratch_pred')
+PRED_DIR = os.environ.get('HCC_PRED_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'model_diagnostics', 'predictions'))
 LABELS_CSV = os.environ.get('HCC_LABELS_CSV', os.path.normpath(os.path.join(
     _HERE, os.pardir, 'notes', 'data', 'The moset recent labels-June 2024.csv')))
-OUT = os.environ.get('HCC_BREAKDOWN_OUT', '/private/tmp/claude-502/breakdowns')
+OUT = os.environ.get('HCC_BREAKDOWN_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'breakdowns'))
 os.makedirs(OUT, exist_ok=True)
 MODS = [('DW-MRI', 'dwi_pico_paper_ft'),
         ('T1 DCE-MRI', 't1dce_pico_paper_ft'),

@@ -2,15 +2,15 @@
 #SBATCH --job-name=hccnet-patient-saliency
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
-#SBATCH --exclude=ctit086,ctit088
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
 #SBATCH --time=04:00:00
 #SBATCH --array=0-4
 #SBATCH --output=logs/%x_%A_%a.out
+# Submit from the project folder (it holds radiologist_code/). The reported run avoided ctit086 and ctit088:
+#   export GPU_EXCLUDE=ctit086,ctit088; source radiologist_code/hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" radiologist_code/hpc/patient_saliency.slurm
 set -euo pipefail
-PROJECT_DIR="${HCCNET_PROJECT_DIR:-$HOME/projects/hccnet}"
+PROJECT_DIR="${HCCNET_PROJECT_DIR:-$SLURM_SUBMIT_DIR}"   # the folder holding radiologist_code/ (this code/ folder); submit from it
 source "$PROJECT_DIR/radiologist_code/hpc/radiologist_env.sh"
 cp -r "$PROJECT_DIR/radiologist_code" "$WORK/code"
 cd "$WORK/code"

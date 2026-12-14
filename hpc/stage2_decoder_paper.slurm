@@ -10,7 +10,7 @@
 # PAPER-EXACT decoder/transformer pretraining (arXiv:2501.10733): 8000 steps,
 # effective batch 32, 5%/10% warm-up, dropout 0.2, seq-len 8 -- via --paper. ~3 h.
 #
-# Usage: sbatch stage2_decoder_paper.sbatch [GROUP] [ARCH]   (default dwi femto)
+# Usage, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/stage2_decoder_paper.slurm [GROUP] [ARCH]   (default dwi femto)
 GROUP="${1:-dwi}"; ARCH="${2:-femto}"
 case "$GROUP" in
   dwi)   MODLIST="DWI_b0 DWI_b150 DWI_b400 DWI_b800" ;;
@@ -20,10 +20,10 @@ case "$GROUP" in
 esac
 TAG="${GROUP}_${ARCH}_paper"
 export PATH="$HOME/envs/hccnet/bin:$PATH"
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 export OMP_NUM_THREADS=8
 export PYTHONUNBUFFERED=1
-NEED=$HOME/models/hccnet/weights_dinopretrain_${TAG}.pth
+NEED=$PWD/results/model_weights/weights_dinopretrain_${TAG}.pth
 if [ ! -f "$NEED" ]; then echo "ABORT: missing DINO hand-off $NEED"; exit 1; fi
 echo "##### GPU #####"; nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -1
 echo "##### PAPER STAGE 2 DECODER: group=$GROUP arch=$ARCH tag=$TAG #####"; date
@@ -32,6 +32,6 @@ torchrun --standalone --nproc_per_node=1 pretrain.py \
   --mod-list $MODLIST --batch-size 4 \
   --run-tag $TAG --suffix ${TAG}_te
 RC=$?; date; echo "torchrun exit code: $RC"
-OUT=$HOME/models/hccnet/weights_decoderpretrain_${TAG}.pth
+OUT=$PWD/results/model_weights/weights_decoderpretrain_${TAG}.pth
 if [ -f "$OUT" ]; then echo "HANDOFF OK: $(basename $OUT)"; else echo "ERROR: handoff $OUT not created"; fi
 echo "##### PAPER STAGE 2 DONE #####"

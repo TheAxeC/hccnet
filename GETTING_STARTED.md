@@ -1,6 +1,6 @@
-# Getting Started with HCCNet (UTwente HPC)
+# Getting Started with HCCNet
 
-A practical guide to running this repo on the UTwente SLURM cluster. HCCNet predicts future hepatocellular carcinoma (HCC) from a patient's *sequence* of past liver MRIs, using a 3D ConvNeXt CNN backbone + a Transformer encoder over time.
+A practical guide to running this repo on a SLURM cluster (the reported runs used the University of Twente cluster). HCCNet predicts future hepatocellular carcinoma (HCC) from a patient's *sequence* of past liver MRIs, using a 3D ConvNeXt CNN backbone + a Transformer encoder over time.
 
 > This repo has been adapted from the original paper code. Key changes: sensible default paths (no more hard-coded personal paths), an on-disk preprocessing cache, de-hard-coded pretraining hand-off filenames, a torch-1.13 fix in the DINO head, and a rewritten `test.py`. The paper's exact hyper-parameters live in `utils/paper_config.py`. See section 7 for the full change list.
 
@@ -10,10 +10,11 @@ A practical guide to running this repo on the UTwente SLURM cluster. HCCNet pred
 
 | Thing | Location |
 |-------|----------|
-| Code | `~/projects/hccnet` |
-| Dataset | `/deepstore/datasets/bms/hcc_study/` (read-only, group `bms-code-hcc_study`) |
-| Results | `~/projects/hccnet/results` (default, auto-created) |
-| Preprocessing cache | `~/projects/hccnet/cache` (default, auto-created) |
+| Code | this `code/` folder, anywhere on the cluster; every job is submitted from it |
+| Dataset | `$HCCNET_DATA_DIR`, default `/deepstore/datasets/bms/hcc_study/` (read-only, group `bms-code-hcc_study`) |
+| Results | `code/results` (default, auto-created) |
+| Preprocessing cache | `code/cache` (default, auto-created); the reproduction jobs put it on node-local scratch |
+| Packed environment | `~/envs/hccnet-env.tar.gz` (`HCCNET_ENV_ARCHIVE`) |
 
 Dataset layout:
 ```
@@ -34,19 +35,13 @@ hcc_study/
 
 ## 2. One-time environment setup
 
-The cluster has no conda on the PATH by default and the head node has no GPU.
+Once, on the cluster login node, from `code/`:
 
 ```bash
-module load anaconda3/2024.02
-conda create -y -p $HOME/envs/hccnet python=3.10
-source activate $HOME/envs/hccnet
-
-pip install torch==1.13.1+cu116 torchvision==0.14.1+cu116 \
-    --extra-index-url https://download.pytorch.org/whl/cu116
-pip install -r ~/projects/hccnet/requirements.txt
+bash hpc/env_build.sh
 ```
 
-> The original `requirements.txt` (Python 3.7 / monai 1.1.0) was **stale**. The updated file pins monai 1.3.0 and adds packages that were missing entirely (`timm`, `scikit-image`, `nibabel`, `setuptools`). Already done on this account.
+It builds the packed environment `~/envs/hccnet-env.tar.gz` on the login node's `/tmp`: CPython 3.10.20 (`hpc/python.sh`) with the exact packages of `hpc/requirements-lock.txt`, the packages of the environment that produced the reported numbers (torch 1.13.1+cu116, monai 1.3.0, numpy 1.26.4). The archive carries its own Python, so no module is loaded and the nodes need no Python of their own. Every job unpacks it to node-local scratch through `hpc/env_stage.sh`. `requirements.txt` lists the direct dependencies for a local install; the lock file is what the cluster runs use.
 
 ---
 
@@ -71,18 +66,18 @@ torchrun --standalone --nproc_per_node=1 train.py --distributed ...
 So a real run only needs the experiment knobs: `--arch`, `--k-folds`, `--num-seeds`, `--num-steps`, `--suffix`, batch sizes, `--distributed`. Pass `--cache-dir ''` to turn the disk cache off (falls back to in-RAM only).
 
 ### SLURM notes
-- Account `bms-code` is **not** allowed on `debug`. Use **`main-gpu`** (allows all). Its GPUs: turing, **ampere (A40, 46 GB)**, **lovelace (L40, 48 GB, fastest here)**. Check: `sinfo -p main-gpu -N -o "%N %G %t"`.
+- The cluster settings (partition, GPU request, node feature, excluded nodes, QOS, scratch folder, Python) come from `hpc/cluster.sh`; `README.md` lists them with the values the reported runs used. Submit a job script as `source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/<script>`.
 - `--effective-batch-size` MUST be one of {8,16,32,64,128,256,512} - it indexes a hard-coded LR table in `utils/utils.py:scale_learning_rate`.
 
 ---
 
 ## 4. Quick smoke test
 
-A ~90-patient symlinked subset lives at `~/projects/hccnet/hcc_subset` (`nifti/` = symlinks, `labels/` = the real CSVs) for fast end-to-end checks. Example (`~/projects/hccnet/run_smoke.sbatch`):
+`hpc/repro_smoke.slurm` runs one tiny configuration (femto, DWI) through the whole chain in minutes: `source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/repro_smoke.slurm`. A smaller check on a subset of the data folder (a folder with the same `nifti/` and `labels/` layout) runs `train.py` alone, inside a GPU job:
 ```bash
 torchrun --standalone --nproc_per_node=1 train.py \
   --distributed --arch femto \
-  --data-dir $HOME/projects/hccnet/hcc_subset \
+  --data-dir <subset folder> \
   --k-folds 1 --num-seeds 1 \
   --num-steps 4 --warmup-steps 1 --log-every 2 \
   --batch-size 2 --effective-batch-size 8 \
@@ -94,7 +89,7 @@ Expected: caches data, prints `Step 0/4 ... Script finished`, writes weights/his
 
 ## 5. The full pipeline (staged)
 
-Three training stages + evaluation. Ready-to-submit scripts are in `~/projects/hccnet`: `stage1_dino.sbatch`, `stage2_decoder.sbatch`, `stage3_finetune.sbatch`, `stage4_test.sbatch`. Run them in order (each checks its predecessor's output exists).
+Three training stages + evaluation. `hpc/run_all.sh` submits the whole reproduction; `hpc/stage1_dino_paper.slurm` to `hpc/stage4_test_paper.slurm` run one configuration stage by stage (each checks its predecessor's output exists).
 
 ```
    Stage 1 - DINO backbone pretrain        pretrain.py --loss-fn dino
@@ -145,10 +140,11 @@ Pass `--paper` and every hyper-parameter is set to the published values (arXiv:2
 
 **Ready-made scripts** take `[GROUP] [ARCH]` arguments (default `dwi femto`), so any of the paper's 3 groups x 4 architectures runs turnkey:
 ```bash
-sbatch hpc/stage1_dino_paper.slurm      t1dce pico   # then 2, 3, 4 with the SAME args
-sbatch hpc/stage2_decoder_paper.slurm   t1dce pico
-sbatch hpc/stage3_finetune_paper.slurm  t1dce pico
-sbatch hpc/stage4_test_paper.slurm      t1dce pico
+source hpc/cluster.sh
+sbatch "${GPU_SBATCH[@]}" --gres=gpu:4 hpc/stage1_dino_paper.slurm  t1dce pico   # then 2, 3, 4 with the SAME args
+sbatch "${GPU_SBATCH[@]}" hpc/stage2_decoder_paper.slurm  t1dce pico
+sbatch "${GPU_SBATCH[@]}" hpc/stage3_finetune_paper.slurm t1dce pico
+sbatch "${GPU_SBATCH[@]}" hpc/stage4_test_paper.slurm     t1dce pico
 ```
 Each config gets its own `--run-tag <group>_<arch>_paper`, so different modalities/archs (and the earlier light run) never overwrite each other's hand-offs or checkpoints. `--paper` overrides only the hyper-parameters; `--batch-size` (a per-GPU memory knob - accumulation adapts) is left to you.
 
@@ -187,8 +183,8 @@ Each config gets its own `--run-tag <group>_<arch>_paper`, so different modaliti
 ---
 
 ## 6. Scaling / practical notes
-- First full-dataset run is slow to start (caches all sequences to `~/projects/hccnet/cache`); every later job reads the cache in seconds.
-- Prefer **lovelace (L40)** for speed: `--gres=gpu:lovelace:1` (else generic `gpu:1` schedules fastest).
+- First full-dataset run is slow to start (caches all sequences to the cache folder); every later job that reads the same cache folder reads it in seconds.
+- The reported runs used A40 GPUs (`GPU_CONSTRAINT=a40`); on another GPU model each run gives different numbers, compared with the reported intervals.
 - For multi-GPU data-parallel use `--nproc_per_node=N` and scale `--effective-batch-size`.
 - Pretraining length: the paper used DINO 32000 / decoder 8000 / fine-tune 400 update steps (`utils/paper_config.py`). Shorter pretraining = lighter, faster, weaker features (results between random-init and the paper's headline numbers).
 

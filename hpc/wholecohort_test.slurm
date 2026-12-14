@@ -2,12 +2,12 @@
 #SBATCH --job-name=hcc_wholecohort
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=04:00:00
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --array=0-3
+# Submit from the code/ folder: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/wholecohort_test.slurm
 #
 # Score the WHOLE cohort (243 patients), not the 58 held-out patients, at every clinician-set
 # month horizon. The development patients trained the model, so this describes the cohort and
@@ -19,7 +19,7 @@
 #
 # Output goes to results_allpatients/, which carries a model_weights symlink to the real
 # weights directory, so the existing held-out predictions are never overwritten.
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8
@@ -31,7 +31,7 @@ M=${MODS[$SLURM_ARRAY_TASK_ID]}
 A=${SIZES[$SLURM_ARRAY_TASK_ID]}
 MODLIST=$(modlist_for $M)
 SUFFIX="${M}_${A}_paper_ft"
-OUT="$HOME/projects/hccnet/results_allpatients"
+OUT="$PWD/results_allpatients"
 
 mkdir -p "$OUT"
 ln -sfn "$WEIGHTS_DIR" "$OUT/model_weights"

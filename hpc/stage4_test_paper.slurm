@@ -9,7 +9,7 @@
 #
 # Evaluate the paper-length fine-tune ensemble on the held-out test set.
 #
-# Usage: sbatch stage4_test_paper.sbatch [GROUP] [ARCH]   (default dwi femto)
+# Usage, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/stage4_test_paper.slurm [GROUP] [ARCH]   (default dwi femto)
 GROUP="${1:-dwi}"; ARCH="${2:-femto}"
 case "$GROUP" in
   dwi)   MODLIST="DWI_b0 DWI_b150 DWI_b400 DWI_b800" ;;
@@ -19,10 +19,10 @@ case "$GROUP" in
 esac
 TAG="${GROUP}_${ARCH}_paper"
 export PATH="$HOME/envs/hccnet/bin:$PATH"
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 export OMP_NUM_THREADS=8
 export PYTHONUNBUFFERED=1
-N=$(ls $HOME/models/hccnet/weights_fold*_${TAG}_ft.pth 2>/dev/null | wc -l)
+N=$(ls $PWD/results/model_weights/weights_fold*_${TAG}_ft.pth 2>/dev/null | wc -l)
 if [ "$N" -eq 0 ]; then echo "ABORT: no fine-tune checkpoints for tag ${TAG}_ft"; exit 1; fi
 echo "##### PAPER STAGE 4 TEST: group=$GROUP arch=$ARCH (ensembling $N checkpoints) #####"; date
 torchrun --standalone --nproc_per_node=1 test.py \

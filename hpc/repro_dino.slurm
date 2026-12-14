@@ -2,7 +2,6 @@
 #SBATCH --job-name=hcc_repro_dino
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=40:00:00
@@ -11,12 +10,12 @@
 #
 # Stage 1 (DINO CNN backbone), full sweep, NO arguments. The array index encodes
 # (group, arch) = 5 groups x 5 archs (the 2 constituents get their OWN backbone).
-# Submit: sbatch repro_dino.slurm
+# Submit, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/repro_dino.slurm
 # Runs on 1 A40 GPU (~27 h/config; a whole 4-GPU node never frees up on the
 # contended A40 nodes, so 1 GPU is what actually schedules). For a faster 4-GPU
 # run when a node IS free:
-#   sbatch --gres=gpu:4 --cpus-per-task=16 --export=ALL,NGPU=4 --time=12:00:00 repro_dino.slurm
-cd $HOME/projects/hccnet
+#   source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" --gres=gpu:4 --cpus-per-task=16 --export=ALL,NGPU=4 --time=12:00:00 hpc/repro_dino.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder run_all.sh submits from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8

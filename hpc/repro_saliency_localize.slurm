@@ -2,19 +2,18 @@
 #SBATCH --job-name=hcc_saliency_localize
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
-#SBATCH --exclude=ctit086
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=80G
 #SBATCH --time=04:00:00
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --array=0-4
-cd $HOME/projects/hccnet
+# Submit from the code/ folder: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/repro_saliency_localize.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8
 export PYTHONUNBUFFERED=1
-export HCCNET_RESULTS_DIR="$HOME/projects/hccnet/results"
+export HCCNET_RESULTS_DIR="$PWD/results"
 SAL_MODS=(dwi t1dce t1iop t1iop_only t2_only); A=pico
 M=${SAL_MODS[$SLURM_ARRAY_TASK_ID]}
 MODLIST=$(modlist_for $M); SUFFIX="${M}_${A}_paper_ft"

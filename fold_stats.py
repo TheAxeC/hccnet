@@ -15,7 +15,7 @@ from sklearn.metrics import roc_auc_score, average_precision_score
 
 K_FOLDS = 5
 PRED_DIR = os.environ.get('HCC_PRED_DIR',
-                          os.path.join(os.environ['HOME'], 'projects/hccnet/results/model_diagnostics/predictions'))
+                          os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'model_diagnostics', 'predictions'))
 
 
 def auc_pair(labels, p):

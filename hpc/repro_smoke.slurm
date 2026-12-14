@@ -1,8 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=hcc_smoke
 #SBATCH --partition=main-gpu
-#SBATCH --gres=gpu:ampere:1
-#SBATCH --constraint=a40
+#SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=02:00:00
@@ -12,8 +11,8 @@
 # full chain DINO -> decoder -> finetune -> encoder-only ablation -> test. Validates
 # env, data loading, the new code paths (compact arch + nhead, channel-agnostic stem,
 # sqrt PE, family-aware sampling, encoder-only) and the checkpoint hand-offs in minutes.
-# Submit: sbatch hpc/repro_smoke.slurm
-cd $HOME/projects/hccnet
+# Submit, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" hpc/repro_smoke.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder the job is submitted from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8

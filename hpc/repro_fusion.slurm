@@ -2,8 +2,6 @@
 #SBATCH --job-name=hcc_repro_fusion
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
-#SBATCH --exclude=ctit086
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=4-00:00:00
@@ -20,7 +18,7 @@
 # Batch size is the paper's 4: the earlier fusion GPU-OOM was NOT the batch but the DINO
 # CacheDataset caching the whole dataset on the GPU (device=cuda) - fixed in preprocessing.py
 # (DINO cache -> CPU RAM), so 8-12ch fusion no longer overflows the A40 at cache-build.
-cd $HOME/projects/hccnet
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder run_all.sh submits from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8
@@ -32,13 +30,13 @@ MODLIST=$(modlist_for $F)
 TAG="${F}_${A}_paper"
 RDZV="--nnodes=1 --rdzv_backend=c10d --rdzv_endpoint=127.0.0.1:${RDZV_PORT} --rdzv_id=hcc-${SLURM_JOB_ID}"
 
-HOME_RES="$HOME/projects/hccnet/results"
+HOME_RES="$PWD/results"
 SENT="$HOME_RES/done/${TAG}_fusion.done"
 mkdir -p "$HOME_RES/done" "$HOME_RES/model_diagnostics" "$HOME_RES/model_weights"
 [ -f "$SENT" ] && { echo "SKIP: $TAG fusion already done"; exit 0; }
 
 # Route ALL fusion model I/O (hand-offs + 50 checkpoints + metrics) to node-local /local NVMe.
-export HCCNET_RESULTS_DIR="/local/${SLURM_JOB_ID}"
+export HCCNET_RESULTS_DIR="$LOCAL_ROOT"
 LW="$HCCNET_RESULTS_DIR/model_weights"; mkdir -p "$LW"
 echo "##### REPRO FUSION [task ${SLURM_ARRAY_TASK_ID}]: config=$F arch=$A tag=$TAG (all model I/O on /local) #####"; date
 

@@ -2,8 +2,6 @@
 #SBATCH --job-name=hcc_repro_ablation
 #SBATCH --partition=main-gpu
 #SBATCH --gres=gpu:1
-#SBATCH --constraint=a40
-#SBATCH --exclude=ctit086
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=80G
 #SBATCH --time=20:00:00
@@ -22,8 +20,8 @@
 # metric + plots + ONE representative model persist to NFS home, keeping checkpoint writes off
 # the storage3 home server (UTwente admin request 2026-07-30). The read-only cross-job hand-off
 # it loads (DINO for CNN-only, decoder for encoder-only) is copied from home to /local.
-# Submit: sbatch --dependency=afterok:<decoder_jobid> repro_ablation.slurm
-cd $HOME/projects/hccnet
+# Submit, from code/: source hpc/cluster.sh; sbatch "${GPU_SBATCH[@]}" --dependency=afterok:<decoder_jobid> hpc/repro_ablation.slurm
+cd "${SLURM_SUBMIT_DIR:-$PWD}"   # the code/ folder run_all.sh submits from
 source hpc/_repro_lib.sh
 stage_local
 export OMP_NUM_THREADS=8
@@ -40,7 +38,7 @@ else
   FLAG="--encoder-only"; SUFFIX="${M}_${A}_paper_enconly"; NEEDNAME="weights_decoderpretrain_${RUNTAG}.pth"
 fi
 
-HOME_RES="$HOME/projects/hccnet/results"
+HOME_RES="$PWD/results"
 HOME_WEIGHTS="$HOME_RES/model_weights"
 SENT="$HOME_RES/done/${SUFFIX}.done"
 mkdir -p "$HOME_RES/done" "$HOME_RES/model_diagnostics" "$HOME_WEIGHTS"
@@ -56,7 +54,7 @@ NEED="$HOME_WEIGHTS/$NEEDNAME"
 [ -f "$NEED" ] || { echo "ABORT: missing hand-off $NEED"; exit 1; }
 
 # Route model I/O to /local NVMe; seed the read-only hand-off there for train.py to load.
-export HCCNET_RESULTS_DIR="/local/${SLURM_JOB_ID}"
+export HCCNET_RESULTS_DIR="$LOCAL_ROOT"
 LW="$HCCNET_RESULTS_DIR/model_weights"; mkdir -p "$LW"
 cp "$NEED" "$LW/"
 echo "##### REPRO ABLATION [task ${SLURM_ARRAY_TASK_ID}]: mod=$M arch=$A $FLAG out=$SUFFIX (50 ckpts on /local) #####"; date

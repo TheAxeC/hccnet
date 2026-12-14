@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 
 SRC = os.environ.get('HCC_LOCALIZE_DIR',
     os.path.join(os.path.dirname(__file__), 'results/model_diagnostics/localize/dwi_tiny_paper_ft'))
-OUT = os.environ.get('HCC_BREAKDOWN_OUT', '/private/tmp/claude-502/breakdowns')
+OUT = os.environ.get('HCC_BREAKDOWN_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', 'breakdowns'))
 os.makedirs(OUT, exist_ok=True)
 # high-confidence HCC+ cases with attention on the liver (p ~ 1.0)
 CASES = [('PT_318_007', 'p=1.00'), ('PT_254_004', 'p=1.00'),
